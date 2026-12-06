@@ -450,12 +450,13 @@ func findHostPortConflict(ctx context.Context, ports []int, excludeID string) (*
 			if err != nil {
 				continue
 			}
-			task, err := c.Task(nsCtx, nil)
-			if err != nil {
-				continue
-			}
-			status, err := task.Status(nsCtx)
-			if err != nil || status.Status != "running" {
+			// A stage-5 direct container runs without a containerd task, so
+			// the task alone cannot say whether it holds published ports;
+			// currentTaskStatus asks the supervisor record first. Missing this
+			// let a second `docker run -p` reuse a port a direct container had
+			// already published (the host-side check ignores anvil's own
+			// listeners by design, so nothing else caught it).
+			if status, known := currentTaskStatus(ctx, ns, c.ID()); !known || status != "running" {
 				continue
 			}
 			portsJSON := portsLabel(c, nsCtx)
