@@ -291,11 +291,13 @@ jobs:
       # kills daemons, rewrites snapshots and pulls images, while the machine
       # owner's usual instance and docker context stay untouched.
       ANVIL_INSTANCE: ci
-      # A locked Mac cannot restore a snapshot (the Secure Enclave key is
-      # unusable), and the suite must fail loudly instead of passing on cold
-      # boots that never exercise resume. The VM steps run under caffeinate:
-      # an idle display sleeps (10 min on the workstation) and locks the
-      # screen, which mid-run turned a good suite red.
+      # On an unlocked Mac an unexpected cold boot where a snapshot restore
+      # should have happened fails the run. A locked Mac cannot restore a
+      # snapshot (the Secure Enclave key is unusable): the robustness suite
+      # records the resume-dependent checks as SKIP instead (the rest still
+      # runs). The VM steps run under caffeinate so an idle display does not
+      # sleep and lock the screen mid-job (displaysleep is 10 min on the
+      # workstation; the suite runs longer).
       ANVIL_REQUIRE_RESUME: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
