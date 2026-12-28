@@ -44,7 +44,9 @@ lock: keep the Mac awake and unlocked while jobs run — Virtualization.framewor
 cannot restore a snapshot while the screen is locked, and the save/resume
 checks would quietly degrade into cold boots. The job sets
 `ANVIL_REQUIRE_RESUME=1`, so that case fails with a message instead of
-passing.
+passing. The VM steps run under `caffeinate -dimsu`, so an idle display does
+not sleep and lock the screen mid-job; a screen that is already locked when a
+job starts still fails the run (the job cannot unlock it).
 
 The job runs:
 
