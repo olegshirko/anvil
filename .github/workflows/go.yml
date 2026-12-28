@@ -29,6 +29,12 @@ concurrency:
 permissions:
   contents: read
 
+# The same module proxy on hosted and self-hosted runners: the Mac's Go env
+# points GOPROXY at goproxy.io, which timed out on `go install staticcheck`
+# when checks moved to the self-hosted runner.
+env:
+  GOPROXY: https://proxy.golang.org,direct
+
 jobs:
   checks:
     # Trusted events (nightly, push to main) run on the self-hosted anvil-vm
