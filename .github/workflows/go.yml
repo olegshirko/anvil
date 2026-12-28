@@ -21,7 +21,9 @@ on:
     - cron: "0 3 * * *"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # One run per ref and event: a newer push cancels the older one on the same
+  # ref, but a delayed nightly and a push to main do not cancel each other.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -29,7 +31,13 @@ permissions:
 
 jobs:
   checks:
-    runs-on: macos-15
+    # Trusted events (nightly, push to main) run on the self-hosted anvil-vm
+    # runner: GitHub-hosted macOS capacity regularly delays or drops the job
+    # ("not acquired by Runner of type hosted"), which skipped the whole
+    # Release run. Pull requests stay on the hosted runner (a self-hosted
+    # runner must not execute fork code), and so do release tags, so a tag
+    # never queues behind the workstation being offline.
+    runs-on: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && 'anvil-vm' || 'macos-15' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -161,7 +169,9 @@ jobs:
       startsWith(github.ref, 'refs/tags/v') ||
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'schedule'
-    runs-on: macos-15
+    # Same runner choice as `checks`: trusted nightly/main builds use the
+    # self-hosted Mac; PRs and release tags use the hosted runner.
+    runs-on: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && 'anvil-vm' || 'macos-15' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

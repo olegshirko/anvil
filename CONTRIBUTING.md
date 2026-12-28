@@ -55,6 +55,13 @@ The job runs:
 - nightly at 03:00 UTC and on `workflow_dispatch` — the full suites;
 - on release tags, in parallel with the release (see below).
 
+For the trusted events (nightly, pushes to `main`) the `checks` and `build` jobs
+run on the self-hosted runner too: GitHub-hosted macOS capacity regularly
+delays or drops `checks` ("not acquired by Runner of type hosted"), which
+skipped the whole run. Pull requests and release tags stay on the hosted
+macOS runner — fork code must not run on the self-hosted Mac, and a tag must
+not queue behind the workstation being offline.
+
 Pull requests never run on the self-hosted runner: it must not execute
 untrusted fork code. To check a branch, dispatch the workflow on it:
 
