@@ -93,7 +93,7 @@ jobs:
         working-directory: guest-agent
         # Installed for the host, then pointed at the linux/arm64 build.
         run: |
-          go install honnef.co/go/tools/cmd/staticcheck@2026.2.1
+          ../scripts/go-install-retry.sh honnef.co/go/tools/cmd/staticcheck@2026.2.1
           # Both build configurations: half of guest-shim (the ttrpc server)
           # sits behind the shimserver tag, so one pass reports its symbols as
           # unused.
@@ -104,7 +104,7 @@ jobs:
         working-directory: guest-agent
         # Fails only on vulnerabilities the agent's code can reach.
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+          ../scripts/go-install-retry.sh golang.org/x/vuln/cmd/govulncheck@v1.8.0
           GOOS=linux GOARCH=arm64 "$(go env GOPATH)/bin/govulncheck" ./...
 
       # The workflows are hand-edited YAML with expressions the YAML parser
@@ -112,7 +112,7 @@ jobs:
       # .github/actionlint.yaml.
       - name: actionlint (workflow files)
         run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          scripts/go-install-retry.sh github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           "$(go env GOPATH)/bin/actionlint" -color
 
   # The guest-agent never runs on macOS: run its suite on the real
