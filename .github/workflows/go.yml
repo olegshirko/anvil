@@ -293,7 +293,9 @@ jobs:
       ANVIL_INSTANCE: ci
       # A locked Mac cannot restore a snapshot (the Secure Enclave key is
       # unusable), and the suite must fail loudly instead of passing on cold
-      # boots that never exercise resume.
+      # boots that never exercise resume. The VM steps run under caffeinate:
+      # an idle display sleeps (10 min on the workstation) and locks the
+      # screen, which mid-run turned a good suite red.
       ANVIL_REQUIRE_RESUME: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -308,7 +310,9 @@ jobs:
           codesign --entitlements entitlements.plist --force -s - --identifier com.olegshirko.vz-runner .build/release/vz-runner
       - name: Robustness checks (save/resume, kill -9, FD leaks, CNI, isolation)
         run: |
-          python3 scripts/validate_robustness.py || {
+          # caffeinate -dimsu: no display sleep, so the screen cannot lock
+          # mid-run (it still cannot unlock a screen the job starts under).
+          caffeinate -dimsu python3 scripts/validate_robustness.py || {
             echo "=== /tmp/validate_robustness-ci.log ==="
             tail -60 /tmp/validate_robustness-ci.log 2>/dev/null
             echo "=== daemon.log ==="
@@ -324,7 +328,7 @@ jobs:
         if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v')
         run: |
           .build/release/vz-runner start
-          python3 scripts/integration_tests.py --smoke || {
+          caffeinate -dimsu python3 scripts/integration_tests.py --smoke || {
             echo "=== daemon.log ==="
             tail -40 ~/.anvil-vz-ci/daemon.log 2>/dev/null
             exit 1
@@ -335,7 +339,7 @@ jobs:
         if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/v')
         run: |
           .build/release/vz-runner start
-          python3 scripts/integration_tests.py || {
+          caffeinate -dimsu python3 scripts/integration_tests.py || {
             echo "=== daemon.log ==="
             tail -40 ~/.anvil-vz-ci/daemon.log 2>/dev/null
             exit 1

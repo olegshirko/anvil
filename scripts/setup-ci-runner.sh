@@ -101,12 +101,14 @@ Labels: self-hosted, macOS, ARM64, $RUNNER_LABELS.
 CI state lives in ~/.anvil-vz-$INSTANCE; the usual ~/.anvil-vz and the
 current docker context are not touched.
 
-The Mac must stay awake and unlocked while a job runs: Virtualization.framework
-cannot restore a snapshot while the screen is locked, so the suites silently
-fall back to cold boots and the save/resume checks get weaker. If the idle
-screen lock is shorter than a job, run the agent under caffeinate yourself
-(e.g. \`caffeinate -dimsu $RUNNER_DIR/run.sh\`) or disable the screen lock for
-the runner user — the setup deliberately does not change that setting.
+The Mac must stay unlocked while a job runs: Virtualization.framework cannot
+restore a snapshot while the screen is locked, so the save/resume checks
+fail. The validate job runs its VM steps under caffeinate, so an unlocked
+display does not sleep and lock the screen mid-job, but a screen that is
+already locked when a job starts still fails it. To stop the Mac locking
+between jobs, disable the screen lock for the runner user or run the agent
+under caffeinate yourself (e.g. \`caffeinate -dimsu $RUNNER_DIR/run.sh\`) —
+the setup deliberately does not change that setting.
 
 Remove the runner with:
     $RUNNER_DIR/svc.sh stop && $RUNNER_DIR/svc.sh uninstall
