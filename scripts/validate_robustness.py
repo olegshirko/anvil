@@ -19,6 +19,7 @@ Each test prints PASS/FAIL with details; final summary at the end.
 """
 
 import os
+import plistlib
 import signal
 import subprocess
 import sys
@@ -73,17 +74,21 @@ class ResumeUnavailable(RuntimeError):
 
 
 def screen_locked() -> bool:
-    """Whether the console session's screen is locked — the same check the
-    host makes in macScreenIsLocked(). False when it cannot be determined."""
+    """Whether the console session's screen is locked, read from the
+    IORegistry's IOConsoleUsers (same source as the host's
+    macScreenIsLocked). CGSessionCopyCurrentDictionary is not usable here:
+    it reports the caller's audit session, and the CI runner's LaunchAgent
+    (SessionCreate) and its children sit in their own session where the lock
+    flag is missing, so a locked screen looked unlocked. False when the
+    state cannot be determined."""
     if sys.platform != "darwin":
         return False
     try:
-        proc = subprocess.run(
-            ["swift", "-e",
-             "import CoreGraphics; let d = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]; "
-             "print((d[\"CGSSessionScreenIsLocked\"] as? Bool ?? false) ? \"locked\" : \"unlocked\")"],
-            capture_output=True, text=True, timeout=120)
-        return proc.stdout.strip() == "locked"
+        proc = subprocess.run(["/usr/sbin/ioreg", "-n", "Root", "-d1", "-a"],
+                              capture_output=True, timeout=30)
+        users = plistlib.loads(proc.stdout).get("IOConsoleUsers", [])
+        console = [u for u in users if u.get("kCGSSessionOnConsoleKey") is True]
+        return any(bool(u.get("CGSSessionScreenIsLocked", False)) for u in (console or users))
     except Exception:
         return False
 
@@ -183,9 +188,10 @@ def wait_for_resume(timeout: float = 60.0) -> float:
     elapsed = wait_for_marker("daemon ready", timeout=timeout)
     log_text = LOG_FILE.read_text(errors="replace")
     if "restore failed" in log_text:
-        # The host prints this note when the restore failed because the
-        # console session is locked (VZ Code=12 while macScreenIsLocked()).
-        if "a locked Mac cannot decrypt" in log_text:
+        # VZ answers a restore on a locked Mac with Code=12 permission
+        # denied; classify by the console session rather than the host's log
+        # note (the daemon runs in the runner's session, not the console's).
+        if screen_locked():
             raise ResumeUnavailable(LOCKED_SKIP)
         if REQUIRE_RESUME:
             raise RuntimeError(
@@ -809,7 +815,7 @@ def test_idle_memory_release() -> None:
         log_text = LOG_FILE.read_text(errors="replace") if LOG_FILE.exists() else ""
         if "restore failed" in log_text:
             # The wake after the idle release is a snapshot restore too.
-            if "a locked Mac cannot decrypt" in log_text:
+            if screen_locked():
                 raise ResumeUnavailable(LOCKED_SKIP)
             if REQUIRE_RESUME:
                 raise RuntimeError(

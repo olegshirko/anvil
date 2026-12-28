@@ -1,5 +1,5 @@
 import Foundation
-import CoreGraphics
+import IOKit
 import Virtualization
 
 protocol VMLifecycleManagerDelegate: AnyObject {
@@ -812,9 +812,20 @@ extension VMLifecycleManager: VZVirtualMachineDelegate {
 
 /// Whether the console session's screen is locked (the saved VM state is
 /// sealed with a key unavailable until it is unlocked).
+///
+/// Read from the IORegistry's IOConsoleUsers: CGSessionCopyCurrentDictionary
+/// only reports the caller's audit session, and a LaunchAgent with
+/// SessionCreate (the CI runner, and the daemon it spawns) sits in its own
+/// session where the lock flag is missing — the diagnostic then blamed the VM
+/// configuration for a locked screen.
 func macScreenIsLocked() -> Bool {
-    guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else {
+    let root = IORegistryGetRootEntry(kIOMainPortDefault)
+    guard root != IO_OBJECT_NULL else { return false }
+    defer { IOObjectRelease(root) }
+    guard let prop = IORegistryEntryCreateCFProperty(root, "IOConsoleUsers" as CFString, kCFAllocatorDefault, 0),
+          let users = prop.takeRetainedValue() as? [[String: Any]] else {
         return false
     }
-    return (session["CGSSessionScreenIsLocked"] as? Bool) ?? false
+    let console = users.filter { ($0["kCGSSessionOnConsoleKey"] as? Bool) == true }
+    return (console.isEmpty ? users : console).contains { ($0["CGSSessionScreenIsLocked"] as? Bool) == true }
 }
