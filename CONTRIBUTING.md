@@ -41,12 +41,12 @@ the runner's environment: every job gets its own `~/.anvil-vz-ci` state,
 snapshot, disk and sockets, so the machine's usual anvil service, containers
 and docker context are untouched. It deliberately does not change the screen
 lock: keep the Mac awake and unlocked while jobs run — Virtualization.framework
-cannot restore a snapshot while the screen is locked, and the save/resume
-checks would quietly degrade into cold boots. The job sets
-`ANVIL_REQUIRE_RESUME=1`, so that case fails with a message instead of
-passing. The VM steps run under `caffeinate -dimsu`, so an idle display does
-not sleep and lock the screen mid-job; a screen that is already locked when a
-job starts still fails the run (the job cannot unlock it).
+cannot restore a snapshot while the screen is locked. The job sets
+`ANVIL_REQUIRE_RESUME=1`, so on an unlocked Mac a cold boot where a restore
+should have happened fails the run instead of passing. While the screen is
+locked, the robustness suite records the resume-dependent checks as SKIP (the
+rest of the suite still runs). The VM steps run under `caffeinate -dimsu`, so
+an idle display does not sleep and lock the screen mid-job.
 
 The job runs:
 
